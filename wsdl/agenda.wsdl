@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- definitions: raiz del WSDL. Contiene todas las secciones. -->
+<!-- name: nombre identificador de este servicio SOAP -->
+<!-- targetNamespace: URI unica de este servicio. No tiene que existir en internet. -->
+<!-- xmlns:tns: alias "tns" apunta al propio namespace del documento (this namespace) -->
+<!-- xmlns:soap: namespace del estandar SOAP para describir bindings -->
+<!-- xmlns:xsd: namespace del estandar XSD para definir tipos de datos -->
+<!-- xmlns: namespace por defecto del estandar WSDL -->
+<definitions name="Agenda"
+    targetNamespace="http://ejemplo.com/agenda"
+    xmlns:tns="http://ejemplo.com/agenda"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns="http://schemas.xmlsoap.org/wsdl/">
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- TYPES: define la forma exacta de cada mensaje -->
+<!-- ═══════════════════════════════════════════════════ -->
+    <types>
+    <xsd:schema targetNamespace="http://ejemplo.com/agenda">
+        <!-- Datos que recibe AgregarContacto -->
+        <!-- Un contacto tiene cuatro campos de texto obligatorios -->
+        <xsd:element name="AgregarContactoRequest">
+            <xsd:complexType><xsd:sequence>
+                <xsd:element name="nombre"    type="xsd:string"/>
+                <xsd:element name="apellidos" type="xsd:string"/>
+                <xsd:element name="telefono"  type="xsd:string"/>
+                <xsd:element name="correo"    type="xsd:string"/>
+            </xsd:sequence></xsd:complexType>
+        </xsd:element>
+        <!-- Datos que devuelve AgregarContacto -->
+        <!-- Solo regresa un mensaje de confirmacion -->
+        <xsd:element name="AgregarContactoResponse">
+            <xsd:complexType><xsd:sequence>
+                <xsd:element name="resultado" type="xsd:string"/>
+            </xsd:sequence></xsd:complexType>
+        </xsd:element>
+        <!-- ObtenerContactos no necesita parametros de entrada -->
+        <!-- El elemento existe pero su secuencia esta vacia -->
+        <xsd:element name="ObtenerContactosRequest">
+            <xsd:complexType><xsd:sequence/></xsd:complexType>
+        </xsd:element>
+        <!-- ObtenerContactos devuelve todos los contactos como texto XML -->
+        <!-- Se usa xsd:string para simplificar; el servidor enviara JSON -->
+        <xsd:element name="ObtenerContactosResponse">
+            <xsd:complexType><xsd:sequence>
+                <xsd:element name="contactos" type="xsd:string"/>
+            </xsd:sequence></xsd:complexType>
+        </xsd:element>
+        <!-- BuscarContacto recibe el teléfono como criterio de busqueda -->
+        <xsd:element name="BuscarContactoRequest">
+            <xsd:complexType><xsd:sequence>
+                <xsd:element name="telefono" type="xsd:string"/>
+            </xsd:sequence></xsd:complexType>
+        </xsd:element>
+        <!-- BuscarContacto devuelve los datos del contacto encontrado -->
+        <!-- Si no existe, los campos llegan vacios -->
+        <xsd:element name="BuscarContactoResponse">
+            <xsd:complexType><xsd:sequence>
+                <xsd:element name="nombre"    type="xsd:string"/>
+                <xsd:element name="apellidos" type="xsd:string"/>
+                <xsd:element name="telefono"  type="xsd:string"/>
+                <xsd:element name="correo"    type="xsd:string"/>
+            </xsd:sequence></xsd:complexType>
+        </xsd:element>
+
+    </xsd:schema>
+</types>
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- MESSAGES: asocia un nombre con cada tipo de datos -->
+<!-- ═══════════════════════════════════════════════════ -->
+<message name="AgregarContactoRequest">
+    <part name="parameters" element="tns:AgregarContactoRequest"/>
+</message>
+<message name="AgregarContactoResponse">
+    <part name="parameters" element="tns:AgregarContactoResponse"/>
+</message>
+<message name="ObtenerContactosRequest">
+    <part name="parameters" element="tns:ObtenerContactosRequest"/>
+</message>
+<message name="ObtenerContactosResponse">
+    <part name="parameters" element="tns:ObtenerContactosResponse"/>
+</message>
+<message name="BuscarContactoRequest">
+    <part name="parameters" element="tns:BuscarContactoRequest"/>
+</message>
+<message name="BuscarContactoResponse">
+    <part name="parameters" element="tns:BuscarContactoResponse"/>
+</message>
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- PORT TYPE: catalogo de las tres operaciones -->
+<!-- ═══════════════════════════════════════════════════ -->
+<portType name="AgendaPortType">
+    <operation name="AgregarContacto">
+        <input  message="tns:AgregarContactoRequest"/>
+        <output message="tns:AgregarContactoResponse"/>
+    </operation>
+    <operation name="ObtenerContactos">
+        <input  message="tns:ObtenerContactosRequest"/>
+        <output message="tns:ObtenerContactosResponse"/>
+    </operation>
+    <operation name="BuscarContacto">
+        <input  message="tns:BuscarContactoRequest"/>
+        <output message="tns:BuscarContactoResponse"/>
+    </operation>
+</portType>
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- BINDING: protocolo de transporte (SOAP sobre HTTP) -->
+<!-- ═══════════════════════════════════════════════════ -->
+<binding name="AgendaBinding" type="tns:AgendaPortType">
+    <soap:binding style="document"
+        transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="AgregarContacto">
+        <soap:operation soapAction="AgregarContacto"/>
+        <input><soap:body use="literal"/></input>
+        <output><soap:body use="literal"/></output>
+    </operation>
+    <operation name="ObtenerContactos">
+        <soap:operation soapAction="ObtenerContactos"/>
+        <input><soap:body use="literal"/></input>
+        <output><soap:body use="literal"/></output>
+    </operation>
+    <operation name="BuscarContacto">
+        <soap:operation soapAction="BuscarContacto"/>
+        <input><soap:body use="literal"/></input>
+        <output><soap:body use="literal"/></output>
+    </operation>
+</binding>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- SERVICE: URL donde vive el servicio -->
+<!-- ═══════════════════════════════════════════════════ -->
+<service name="Agenda">
+    <port name="AgendaPort" binding="tns:AgendaBinding">
+        <soap:address location="http://localhost:3000/agenda"/>
+    </port>
+</service>
+
+</definitions>

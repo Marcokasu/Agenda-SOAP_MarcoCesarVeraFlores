@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda de Contactos - SOAP</title>
+    <style>
+        /* Estilos generales de la página */
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+            background: #f5f5f5;
+        }
+        h1 { color: #222; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        h2 { color: #444; margin-top: 40px; }
+
+        /* Contenedor de cada seccion */
+        .seccion {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+
+    /* Campos del formulario */
+        label { display: block; margin-top: 12px; font-weight: bold; color: #333; }
+        input {
+            width: 100%; padding: 8px; margin-top: 4px;
+            border: 1px solid #ccc; border-radius: 4px;
+            box-sizing: border-box; font-size: 14px;
+        }
+
+    /* Boton de accion */
+        button {
+            margin-top: 16px; padding: 10px 24px;
+            background: #222; color: white;
+            border: none; border-radius: 4px;
+            cursor: pointer; font-size: 14px;
+        }
+        button:hover { background: #444; }
+
+    /* Caja de resultado / mensajes */
+        .resultado {
+        margin-top: 16px; padding: 12px;
+            background: #f0f0f0; border-radius: 4px;
+            font-size: 14px; white-space: pre-wrap;
+        }
+        .error { background: #fdecea; color: #b00020; }
+        .exito { background: #e8f5e9; color: #1b5e20; }
+
+    /* Tabla de contactos */
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { padding: 8px 12px; text-align: left; border: 1px solid #ddd; font-size: 13px; }
+        th { background: #222; color: white; }
+        tr:nth-child(even) { background: #f9f9f9; }
+    </style>
+</head>
+<body>
+    <h1>Agenda de Contactos</h1>
+    <p>Cliente web que consume el servicio SOAP de la agenda.</p>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECCION 1: Agregar un contacto nuevo           -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="seccion">
+    <h2>Agregar contacto</h2>
+    <label for="nombre">Nombre</label>
+    <input type="text" id="nombre" placeholder="Ej. Leonel">
+
+    <label for="apellidos">Apellidos</label>
+    <input type="text" id="apellidos" placeholder="Ej. Santiago Antonio">
+
+    <label for="telefono">Teléfono</label>
+    <input type="text" id="telefono" placeholder="Ej. 7777676767">
+
+    <label for="correo">Correo electronico</label>
+    <input type="email" id="correo" placeholder="Ej. leo@correo.com">
+
+    <button onclick="agregarContacto()">Guardar contacto</button>
+    <!-- Aqui se mostrara el resultado de la operacion -->
+    <div id="res-agregar" class="resultado" style="display:none"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECCION 2: Ver todos los contactos             -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="seccion">
+    <h2>Lista de contactos</h2>
+    <button onclick="obtenerContactos()">Actualizar lista</button>
+    <div id="res-lista"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECCION 3: Buscar por teléfono                 -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="seccion">
+    <h2>Buscar contacto por teléfono</h2>
+    <label for="buscar-tel">Teléfono a buscar</label>
+    <input type="text" id="buscar-tel" placeholder="Ej. 7777676767">
+    <button onclick="buscarContacto()">Buscar</button>
+    <div id="res-buscar" class="resultado" style="display:none"></div>
+</div>
+
+<script>
+    // URL del servicio SOAP en el servidor local
+    const URL_SOAP = "http://localhost:3000/agenda";
+
+    // ── Funcion auxiliar: enviar peticion SOAP ──────────────────────
+    //
+    // Esta funcion centraliza toda la logica de comunicacion SOAP.
+    // Recibe el XML completo del mensaje y devuelve el documento XML
+    // de la respuesta ya parseado, listo para extraer valores.
+    //
+    // @param {string} xmlPeticion - El Envelope SOAP completo como texto
+    // @returns {Document} - El XML de la respuesta parseado
+    //
+    async function enviarSOAP(xmlPeticion, accion) {
+      // fetch hace la peticion HTTP al servidor.
+      // method: "POST" porque SOAP siempre usa POST, nunca GET.
+      // headers: el Content-Type debe ser "text/xml" para que el
+      // servidor SOAP reconozca el mensaje correctamente.
+      // SOAPAction: necesario para que el servidor identifique la operacion.
+      // body: el XML de la peticion como texto.
+        const respuestaHttp = await fetch(URL_SOAP, {
+        method: "POST",
+        headers: { "Content-Type": "text/xml; charset=utf-8", "SOAPAction": accion },
+        body: xmlPeticion
+    });
+
+      // Leer el cuerpo de la respuesta como texto
+        const textoXml = await respuestaHttp.text();
+
+      // DOMParser convierte el texto XML en un objeto DOM que se puede
+      // recorrer con querySelector y getElementsByTagName.
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(textoXml, "text/xml");
+        return xmlDoc;
+    }
+
+    // ── Funcion auxiliar: extraer texto de una etiqueta XML ─────────
+    //
+    // Busca una etiqueta por nombre dentro del XML de la respuesta
+    // y devuelve su contenido de texto. Si no existe devuelve "".
+    //
+    function getTag(xmlDoc, nombre) {
+        let elem = xmlDoc.getElementsByTagNameNS('*', nombre)[0];
+        if (!elem) elem = xmlDoc.getElementsByTagName(nombre)[0];
+        return elem ? elem.textContent : "";
+    }
+    // ── Funcion auxiliar: detectar si la respuesta es un Fault ──────
+    //
+    // Si el servidor devolvio un Fault, extrae el faultstring y lo
+    // lanza como error para que el catch de cada operacion lo capture.
+    //
+    function verificarFault(xmlDoc) {
+        let fault = xmlDoc.getElementsByTagNameNS('*', 'faultstring')[0];
+        if (!fault) fault = xmlDoc.getElementsByTagName('faultstring')[0];
+        if (fault) throw new Error(fault.textContent);
+    }
+
+    // ── Operacion 1: AgregarContacto ────────────────────────────────
+    async function agregarContacto() {
+      // Leer los valores de los campos del formulario
+        const nombre    = document.getElementById("nombre").value.trim();
+        const apellidos = document.getElementById("apellidos").value.trim();
+        const telefono  = document.getElementById("telefono").value.trim();
+        const correo    = document.getElementById("correo").value.trim();
+
+      // Validacion basica en el cliente antes de enviar al servidor
+    if (!nombre || !apellidos || !telefono || !correo) {
+        mostrar("res-agregar", "Todos los campos son obligatorios.", "error");
+        return;
+    }
+
+      // Construir el XML de la peticion SOAP manualmente.
+      // Los template literals (backtick) permiten incrustar variables con ${}.
+      // Cada etiqueta debe coincidir exactamente con el WSDL.
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="http://ejemplo.com/agenda">
+    <soap:Body>
+        <tns:AgregarContactoRequest>
+            <nombre>${nombre}</nombre>
+            <apellidos>${apellidos}</apellidos>
+            <telefono>${telefono}</telefono>
+            <correo>${correo}</correo>
+        </tns:AgregarContactoRequest>
+    </soap:Body>
+</soap:Envelope>`;
+
+    try {
+        const xmlDoc = await enviarSOAP(xml, "AgregarContacto");
+        verificarFault(xmlDoc);
+
+        // Extraer el campo "resultado" de la respuesta
+        const msg = getTag(xmlDoc, "resultado");
+        mostrar("res-agregar", msg, "exito");
+
+        // Limpiar los campos del formulario tras guardar exitosamente
+        ["nombre", "apellidos", "telefono", "correo"].forEach(id => {
+            document.getElementById(id).value = "";
+        });
+
+            // Refrescar la lista automaticamente
+            obtenerContactos();
+        } catch (err) {
+            mostrar("res-agregar", "Error: " + err.message, "error");
+        }
+    }
+
+    // ── Operacion 2: ObtenerContactos ───────────────────────────────
+    async function obtenerContactos() {
+      // ObtenerContactos no tiene parametros: el Body queda vacio
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="http://ejemplo.com/agenda">
+    <soap:Body>
+        <tns:ObtenerContactosRequest/>
+    </soap:Body>
+</soap:Envelope>`;
+
+    try {
+        const xmlDoc = await enviarSOAP(xml, "ObtenerContactos");
+        verificarFault(xmlDoc);
+
+        // El servidor envio el arreglo de contactos como JSON dentro del XML.
+        // getTag extrae el texto, JSON.parse lo convierte a arreglo JavaScript.
+        const texto = getTag(xmlDoc, "contactos");
+        const lista = JSON.parse(texto || "[]");
+        const contenedor = document.getElementById("res-lista");
+
+        if (lista.length === 0) {
+            contenedor.innerHTML = "<p>No hay contactos registrados.</p>";
+            return;
+        }
+
+        // Construir una tabla HTML con los contactos recibidos
+        let html = `<table>
+            <thead><tr>
+                <th>Nombre</th><th>Apellidos</th>
+                <th>Teléfono</th><th>Correo</th>
+            </tr></thead><tbody>`;
+
+        // Recorrer el arreglo y agregar una fila por cada contacto
+        lista.forEach(c => {
+            html += `<tr>
+                <td>${c.nombre}</td>
+                <td>${c.apellidos}</td>
+                <td>${c.telefono}</td>
+                <td>${c.correo}</td>
+            </tr>`;
+        });
+
+        html += "</tbody></table>";
+        contenedor.innerHTML = html;
+        } catch (err) {
+            document.getElementById("res-lista").innerHTML =
+                `<p style="color:red">Error: ${err.message}</p>`;
+        }
+    }
+
+    // ── Operacion 3: BuscarContacto ─────────────────────────────────
+    async function buscarContacto() {
+        const telefono = document.getElementById("buscar-tel").value.trim();
+
+    if (!telefono) {
+        mostrar("res-buscar", "Ingresar un numero de teléfono para buscar.", "error");
+        return;
+    }
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="http://ejemplo.com/agenda">
+    <soap:Body>
+        <tns:BuscarContactoRequest>
+            <telefono>${telefono}</telefono>
+        </tns:BuscarContactoRequest>
+    </soap:Body>
+</soap:Envelope>`;
+
+            try {
+                const xmlDoc = await enviarSOAP(xml, "BuscarContacto");
+                verificarFault(xmlDoc);
+
+                // Extraer los cuatro campos de la respuesta
+                const nombre    = getTag(xmlDoc, "nombre");
+                const apellidos = getTag(xmlDoc, "apellidos");
+                const tel       = getTag(xmlDoc, "telefono");
+                const correo    = getTag(xmlDoc, "correo");
+
+                const info = `Nombre: ${nombre} ${apellidos}\n` +
+                    `Teléfono: ${tel}\n` +
+                    `Correo: ${correo}`;
+                mostrar("res-buscar", info, "exito");
+            } catch (err) {
+                mostrar("res-buscar", "Error: " + err.message, "error");
+            }
+        }
+
+        // ── Funcion auxiliar: mostrar mensaje en pantalla ───────────────
+        //
+        // Muestra un texto en el div indicado y le aplica la clase CSS
+        // "exito" (verde) o "error" (rojo) segun corresponda.
+        //
+        function mostrar(idDiv, texto, tipo) {
+            const div = document.getElementById(idDiv);
+            div.textContent = texto;
+            div.className = "resultado " + tipo;
+            div.style.display = "block";
+        }
+
+        // Cargar la lista de contactos al abrir la página
+        obtenerContactos();
+    </script>
+</body>
+</html>
